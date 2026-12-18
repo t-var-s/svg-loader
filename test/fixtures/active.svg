@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" onload="window.pwned = true" data-name="active">
+  <script>window.pwned = true</script>
+  <image href="missing.png" onerror="window.pwned = true" width="1" height="1"/>
+  <foreignObject width="10" height="10"><div onclick="window.pwned = true">html</div></foreignObject>
+  <a href=" java&#x09;script:window.pwned = true"><text y="20">link</text></a>
+  <a xlink:href="javascript:window.pwned = true"><text y="10">old link</text></a>
+  <a href="#safe"><text y="5">safe link</text></a>
+  <set attributeName="href" to="javascript:window.pwned = true"/>
+  <animate attributeName="onclick" to="window.pwned = true"/>
+  <animate attributeName="opacity" from="0" to="1" dur="1s"/>
+  <path d="M4 4h16v16H4z" fill="currentColor"/>
+</svg>
