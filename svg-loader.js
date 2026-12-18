@@ -1,30 +1,26 @@
-/*
- * svg-loader: loads an SVG file into the light DOM so it can be fully styled with CSS.
- * https://github.com/t-var-s/svg-loader
- */
+/*! svg-loader 1.0.0 | https://github.com/t-var-s/svg-loader | AGPL-3.0 */
 (() => {
     if (customElements.get('svg-loader')) { return; }
 
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const STATES = ['loading', 'loaded', 'error'];
-    const sources = new Map();
+    const supportsCustomStates = CSS.supports('selector(:state(loaded))');
+    const sharedRequests = new Map();
 
-    // One request per URL, shared by every instance. Failures are forgotten so a later load can retry.
     function fetchSVG(href){
-        let request = sources.get(href);
+        let request = sharedRequests.get(href);
         if (!request){
             request = (async () => {
                 const response = await fetch(href);
                 if (!response.ok){ throw new Error(`HTTP ${response.status} loading ${href}`); }
                 return parseSVG(await response.text(), href);
             })();
-            request.catch(() => { if (sources.get(href) === request){ sources.delete(href); } });
-            sources.set(href, request);
+            request.catch(() => { if (sharedRequests.get(href) === request){ sharedRequests.delete(href); } });
+            sharedRequests.set(href, request);
         }
         return request;
     }
 
-    // The HTML parser is forgiving, like SVG written inline in a page, and parses into an inert template.
     function parseSVG(markup, href){
         const template = document.createElement('template');
         template.innerHTML = markup;
@@ -35,12 +31,11 @@
         if (nodes.length !== 1 || svg.namespaceURI !== SVG_NS || svg.localName !== 'svg'){
             throw new Error(`${href} is not a single SVG element`);
         }
-        sanitize(svg);
+        stripActiveContent(svg);
         return svg;
     }
 
-    // Best effort against active content. It is no substitute for loading only trusted files.
-    function sanitize(root){
+    function stripActiveContent(root){
         for (const element of [root, ...root.querySelectorAll('*')]){
             const name = element.localName.toLowerCase();
             const animated = element.getAttribute('attributeName') || '';
@@ -54,19 +49,18 @@
         }
     }
 
-    function parsed(doc){
+    function parsingFinished(doc){
         if (doc.readyState !== 'loading'){ return Promise.resolve(); }
         return new Promise(resolve => doc.addEventListener('DOMContentLoaded', resolve, { once: true }));
     }
 
     class SVGLoader extends HTMLElement{
         static observedAttributes = ['src', 'label'];
-        // Optional allowlist: customElements.get('svg-loader').accept = href => boolean
         static accept = null;
 
-        #internals = this.attachInternals();
-        #requested = null;
-        #token = 0;
+        #internals = supportsCustomStates ? this.attachInternals() : null;
+        #requestedSrc = null;
+        #loadCount = 0;
         #svg = null;
 
         get src(){ return this.getAttribute('src') ?? ''; }
@@ -84,9 +78,9 @@
 
         async #load(){
             const src = this.getAttribute('src');
-            if (src === this.#requested){ return; }
-            this.#requested = src;
-            const token = ++this.#token;
+            if (src === this.#requestedSrc){ return; }
+            this.#requestedSrc = src;
+            const load = ++this.#loadCount;
             if (!src){
                 this.#clear();
                 this.#setState(null);
@@ -94,28 +88,30 @@
             }
             this.#setState('loading');
             try{
-                await null; // events always fire after the current task, like img
                 const href = new URL(src, this.ownerDocument.baseURI).href;
                 if (SVGLoader.accept && !SVGLoader.accept(href)){ throw new Error(`${href} was not accepted`); }
                 const source = await fetchSVG(href);
-                // Wait for the parser so fallback children it is still adding get replaced too.
-                await parsed(this.ownerDocument);
-                if (token !== this.#token){ return; }
+                await parsingFinished(this.ownerDocument);
+                if (this.#isStale(load)){ return; }
                 const svg = this.ownerDocument.importNode(source, true);
                 this.#describe(svg);
                 this.replaceChildren(svg);
                 this.#svg = svg;
                 this.#setState('loaded');
-                this.dispatchEvent(new Event('load'));
+                this.#dispatchLater(new Event('load'));
             } catch (error){
-                if (token !== this.#token){ return; }
-                this.#requested = null;
+                if (this.#isStale(load)){ return; }
+                this.#requestedSrc = null;
                 this.#clear();
                 this.#setState('error');
                 console.error('svg-loader:', error);
-                this.dispatchEvent(new ErrorEvent('error', { error, message: error.message }));
+                this.#dispatchLater(new ErrorEvent('error', { error, message: error.message }));
             }
         }
+
+        #isStale(load){ return load !== this.#loadCount; }
+
+        #dispatchLater(event){ queueMicrotask(() => this.dispatchEvent(event)); }
 
         #clear(){
             this.#svg?.remove();
@@ -136,10 +132,9 @@
         }
 
         #setState(state){
-            try{
-                for (const name of STATES){ this.#internals.states.delete(name); }
-                if (state){ this.#internals.states.add(state); }
-            } catch { /* custom states are unsupported in this browser */ }
+            if (!this.#internals){ return; }
+            for (const name of STATES){ this.#internals.states.delete(name); }
+            if (state){ this.#internals.states.add(state); }
         }
     }
 

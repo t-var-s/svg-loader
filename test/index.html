@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>svg-loader tests</title>
     <script>
-        // Record every request so tests can count them.
         window.requests = [];
         const browserFetch = window.fetch.bind(window);
         window.fetch = (input, init) => { window.requests.push(new URL(String(input), document.baseURI).href); return browserFetch(input, init); };
@@ -22,8 +21,7 @@
     <h1>svg-loader tests</h1>
     <p id="summary">Running…</p>
     <ol id="results"></ol>
-    <!-- Created by the parser while the script above is already defined. -->
-    <div id="parsed">
+    <div id="parsed-while-defined">
         <svg-loader id="parsed-plain" src="fixtures/icon.svg?parsed"></svg-loader>
         <svg-loader id="parsed-fallback" src="fixtures/icon.svg?parsed"><span>fallback</span></svg-loader>
     </div>
