@@ -12,9 +12,11 @@ Use a src attribute to load that SVG file asynchronously. From the demo:
 ```
 You can just include something like:
 ```html
-<script src="https://cdn.jsdelivr.net/gh/t-var-s/svg-loader@1.0.0/svg-loader.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/t-var-s/svg-loader@1.0.0/svg-loader.js"
+        integrity="sha384-1f6uBqXSJpzuC8KedKyyn4NeZL27AqUW6etkZsakQLAomCU6dti6DQyVcONrd39/"
+        crossorigin="anonymous"></script>
 ```
-in the head of your page to use the svg-loader element. Pin a version like this so your pages don't change when the repository does. The script also works as a module import, and including it twice is harmless.
+in the head of your page to use the svg-loader element. Pin a version like this so your pages don't change when the repository does, and the integrity hash makes the browser refuse the file if it was ever altered. The script also works as a module import, and including it twice is harmless.
 
 #### Attributes, events and states
 
